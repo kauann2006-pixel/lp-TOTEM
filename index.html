@@ -29,6 +29,24 @@ p{margin:0}
 .stock i{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 rgba(255,45,61,.6);animation:pulse 1.8s infinite}
 .stock b{font-variant-numeric:tabular-nums;color:#fff;background:var(--red);border-radius:6px;padding:1px 6px;margin:0 1px}
 @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(255,45,61,0)}100%{box-shadow:0 0 0 0 rgba(255,45,61,0)}}
+
+/* ===== Popup de contato ===== */
+.md{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;pointer-events:none;transition:opacity .3s}
+.md.open{opacity:1;pointer-events:auto}
+.mdb{position:relative;width:100%;max-width:420px;background:#111113;border:1px solid #2a2a2d;border-radius:24px;padding:34px 28px 28px;text-align:center;transform:translateY(16px) scale(.98);transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.md.open .mdb{transform:none}
+.mdx{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:#1d1d1f;color:#a1a1a6;font-size:20px;line-height:1;cursor:pointer}
+.mdb h3{font-size:26px;letter-spacing:-.025em;padding:0 30px}.mdb p.s{color:var(--mute);margin-top:8px;font-size:16px}
+.mdb form{margin-top:22px;display:grid;gap:12px;text-align:left}
+.mdb label{font-size:14px;font-weight:600;color:#d2d2d7}
+.mdb input{width:100%;margin-top:6px;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid #2f2f33;background:#000;color:#fff;font:inherit;font-size:17px;outline:none;transition:border-color .2s}
+.mdb input:focus{border-color:var(--red)}.mdb input.err{border-color:#ff6b76}
+.mdb .msg{color:#ff6b76;font-size:14px;min-height:20px}
+.mdb .btn{width:100%;justify-content:center;min-height:56px;font-size:18px;margin-top:4px}
+.mdb .btn.ok{background:#25d366}.mdb .btn.ok:hover{background:#1fb855}
+.mdb .ic{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:rgba(37,211,102,.12);color:#25d366;font-size:30px}
+.mdb .pv{color:var(--mute);font-size:13px;margin-top:14px}
+.step2{display:none}.md.s2 .step1{display:none}.md.s2 .step2{display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
 </style>
 <!-- Meta Pixel -->
@@ -284,17 +302,66 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px;justify-content:space-bet
   <span>Rua das Hortênsias, 635, Três Pinheiros, Quilombo/SC · seg a sex, 8h às 18h</span>
   <span>Imagens 3D ilustrativas do produto.</span>
 </div></footer>
+
+<div class="md" id="md" role="dialog" aria-modal="true" aria-labelledby="mdt" aria-hidden="true">
+  <div class="mdb">
+    <button class="mdx" type="button" aria-label="Fechar">×</button>
+    <div class="step1">
+      <h3 id="mdt">Fale com um vendedor</h3>
+      <p class="s">Deixe seu nome e telefone para garantir a condição especial.</p>
+      <form id="mdf" novalidate>
+        <label>Nome<input id="mdn" name="nome" autocomplete="name" placeholder="Seu nome" required></label>
+        <label>Telefone (WhatsApp)<input id="mdp" name="telefone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(49) 99999-9999" required></label>
+        <p class="msg" id="mdm" aria-live="polite"></p>
+        <button class="btn" type="submit">Enviar</button>
+      </form>
+      <p class="pv">Seus dados são usados só para o vendedor falar com você.</p>
+    </div>
+    <div class="step2">
+      <div class="ic">✓</div>
+      <h3>Pronto, <span id="mdnome"></span>!</h3>
+      <p class="s">Agora é só chamar o vendedor no WhatsApp. A mensagem já vai escrita.</p>
+      <a class="btn ok" id="mdwa" href="#" target="_blank" rel="noopener" style="margin-top:22px">Chamar no WhatsApp</a>
+    </div>
+  </div>
+</div>
 <div class="fab" id="fab"><a class="btn wa" href="#">Garantir o meu Totem</a></div>
 
 <script>
 {
 /* ===== CONFIGURE AQUI ===== */
-const WHATS = '';  // número com DDI e DDD, só dígitos. Ex.: '5549999999999'
+const WHATS = '5549999941829';  // número com DDI e DDD, só dígitos. Ex.: '5549999999999'
 const MSG = 'Olá! Vi a condição especial do Totem LED dobrável P1.86 GOB e quero garantir o meu.';
 const ESTOQUE = 6; // unidades disponíveis
 /* ========================== */
 const waUrl = WHATS ? `https://wa.me/${WHATS}?text=${encodeURIComponent(MSG)}` : 'https://bsllight.com.br/orcamento/';
-document.querySelectorAll('.wa').forEach(a=>{a.href=waUrl;a.target='_blank';a.rel='noopener';a.addEventListener('click',()=>{if(window.fbq)fbq('track','Lead')})});
+const LEADS_URL = ''; // URL do Apps Script (/exec) para salvar nome e telefone na planilha
+const md=document.getElementById('md'),mdf=document.getElementById('mdf'),mdn=document.getElementById('mdn'),mdp=document.getElementById('mdp'),mdm=document.getElementById('mdm'),mdwa=document.getElementById('mdwa');
+let lastFocus=null,origem='';
+const abrir=(btn)=>{lastFocus=btn;origem=(btn.textContent||'').trim();md.classList.remove('s2');md.classList.add('open');md.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';setTimeout(()=>mdn.focus(),120);if(window.fbq)fbq('trackCustom','AbriuFormulario',{botao:origem})};
+const fechar=()=>{md.classList.remove('open');md.setAttribute('aria-hidden','true');document.body.style.overflow='';if(lastFocus)lastFocus.focus()};
+document.querySelectorAll('.wa').forEach(a=>{a.href='#';a.removeAttribute('target');a.addEventListener('click',e=>{e.preventDefault();abrir(a)})});
+md.querySelector('.mdx').addEventListener('click',fechar);
+md.addEventListener('click',e=>{if(e.target===md)fechar()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&md.classList.contains('open'))fechar()});
+mdp.addEventListener('input',()=>{let d=mdp.value.replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'').slice(0,11);
+  mdp.value=d.length>10?`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`:d.length>6?`(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`:d.length>2?`(${d.slice(0,2)}) ${d.slice(2)}`:d});
+mdf.addEventListener('submit',e=>{
+  e.preventDefault();const nome=mdn.value.trim(),tel=mdp.value.replace(/\D/g,'');
+  mdn.classList.toggle('err',nome.length<2);mdp.classList.toggle('err',tel.length<10);
+  if(nome.length<2){mdm.textContent='Digite seu nome.';mdn.focus();return}
+  if(tel.length<10){mdm.textContent='Digite o telefone com DDD.';mdp.focus();return}
+  mdm.textContent='';
+  const q=new URLSearchParams(location.search);
+  const lead={tipo:'lead',nome,telefone:tel,botao:origem,anuncio:q.get('utm_content')||'',campanha:q.get('utm_campaign')||'',origem:q.get('utm_source')||'',cod:(()=>{try{return localStorage.getItem('bsl_vid')||''}catch(_){return ''}})()};
+  if(LEADS_URL)fetch(LEADS_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify(lead)}).catch(()=>{});
+  if(window.fbq)fbq('track','Lead',{content_name:'Totem P1.86 GOB'});
+  const primeiro=nome.split(' ')[0];document.getElementById('mdnome').textContent=primeiro;
+  const texto=`Olá! Sou ${nome}. ${MSG.replace(/^Olá!?\s*/i,'')}`+(lead.cod?` (cód. ${lead.cod})`:'');
+  mdwa.href=WHATS?`https://wa.me/${WHATS}?text=${encodeURIComponent(texto)}`:waUrl;
+  md.classList.add('s2');setTimeout(()=>mdwa.focus(),100);
+});
+mdwa.addEventListener('click',()=>{if(window.fbq)fbq('track','Contact');setTimeout(fechar,300)});
 document.querySelectorAll('.n').forEach(n=>n.textContent=String(ESTOQUE).padStart(2,'0'));
 
 const USES=[
