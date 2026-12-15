@@ -335,7 +335,7 @@ const MSG = 'Olá! Vi a condição especial do Totem LED dobrável P1.86 GOB e q
 const ESTOQUE = 6; // unidades disponíveis
 /* ========================== */
 const waUrl = WHATS ? `https://wa.me/${WHATS}?text=${encodeURIComponent(MSG)}` : 'https://bsllight.com.br/orcamento/';
-const LEADS_URL = ''; // URL do Apps Script (/exec) para salvar nome e telefone na planilha
+const LEADS_URL = 'https://script.google.com/macros/s/AKfycbyDAGfg_WeW3i5JY9XMjlaIfyDHrEaqHDJRrfHUFiYq59LtfjGwUXRrvdJABcC-_oJI9Q/exec'; // URL do Apps Script (/exec) para salvar nome e telefone na planilha
 const md=document.getElementById('md'),mdf=document.getElementById('mdf'),mdn=document.getElementById('mdn'),mdp=document.getElementById('mdp'),mdm=document.getElementById('mdm'),mdwa=document.getElementById('mdwa');
 let lastFocus=null,origem='';
 const abrir=(btn)=>{lastFocus=btn;origem=(btn.textContent||'').trim();md.classList.remove('s2');md.classList.add('open');md.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';setTimeout(()=>mdn.focus(),120);if(window.fbq)fbq('trackCustom','AbriuFormulario',{botao:origem})};
@@ -410,5 +410,6 @@ const fab=document.getElementById('fab'),hero=document.querySelector('.hero'),fi
 addEventListener('scroll',()=>{const h=hero.getBoundingClientRect().bottom<0,f=fin.getBoundingClientRect().top<innerHeight;fab.classList.toggle('show',h&&!f)},{passive:true});
 }
 </script>
+<script src="t.js"></script>
 </body>
 </html>
