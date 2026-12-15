@@ -31,6 +31,14 @@ p{margin:0}
 @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(255,45,61,0)}100%{box-shadow:0 0 0 0 rgba(255,45,61,0)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
 </style>
+<!-- Meta Pixel -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','1413247077285985');
+fbq('track','PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1413247077285985&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel -->
 </head>
 <body>
 
@@ -286,7 +294,7 @@ const MSG = 'Olá! Vi a condição especial do Totem LED dobrável P1.86 GOB e q
 const ESTOQUE = 6; // unidades disponíveis
 /* ========================== */
 const waUrl = WHATS ? `https://wa.me/${WHATS}?text=${encodeURIComponent(MSG)}` : 'https://bsllight.com.br/orcamento/';
-document.querySelectorAll('.wa').forEach(a=>{a.href=waUrl;a.target='_blank';a.rel='noopener'});
+document.querySelectorAll('.wa').forEach(a=>{a.href=waUrl;a.target='_blank';a.rel='noopener';a.addEventListener('click',()=>{if(window.fbq)fbq('track','Lead')})});
 document.querySelectorAll('.n').forEach(n=>n.textContent=String(ESTOQUE).padStart(2,'0'));
 
 const USES=[
