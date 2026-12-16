@@ -53,14 +53,14 @@ const PAGES={
  'totem-p186':{etapas:['01 Topo','02 Destaque','03 Para quem é','04 O que leva','05 Dobradiça','06 Resolução','07 GOB','08 Manutenção','09 Locais','10 Especificações','11 Oferta','12 Dúvidas','13 Final'],
    chave:['11 Oferta','Chegaram na oferta'],conv:[['abriu_form','Abriu o formulário','#ff9f0a'],['enviou_form','Enviou nome e telefone','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158']]},
  'simulador':{etapas:['01 Início','02 Onde vai usar','03 Tipo de projeto','04 Tamanho','05 Distância','06 Necessidade','07 Formulário','08 Resultado'],
-   chave:['08 Resultado','Viram o resultado'],conv:[['enviou_form','Enviou WhatsApp e nome','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158'],['clique_grupo','Entrou no grupo','#64d2ff']]}};
+   chave:['08 Resultado','Viram o resultado'],conv:[['enviou_form','Enviou WhatsApp e nome','#ffd60a'],['abriu_3d','Abriu o 3D no espaço','#bf5af2'],['abriu_ar_celular','Viu no espaço (AR)','#bf5af2'],['clique_whats','Clique no WhatsApp','#30d158'],['clique_grupo','Entrou no grupo','#64d2ff']]}};
 let PG=localStorage.getItem('bsl_pg')||'totem-p186';if(!PAGES[PG])PG='totem-p186';
 let ETAPAS=PAGES[PG].etapas;
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';const hora=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const dur=s=>s<60?s+'s':Math.floor(s/60)+'min '+String(s%60).padStart(2,'0')+'s';
 let chave=localStorage.getItem('bsl_painel')||'',dados=[],abertos=new Set();
-const NOME_EV={entrou:'Entrou na página',recarregou:'Recarregou',etapa:'Chegou em',scroll:'Rolou',tempo:'Ficou',video_fim:'Assistiu o vídeo até o fim',duvida:'Abriu a dúvida',abriu_specs:'Abriu as especificações',abriu_form:'Abriu o formulário',escolha:'Escolheu',clique_grupo:'Entrou no grupo do WhatsApp',refez_quiz:'Refez o quiz',enviou_form:'Enviou nome e telefone',clique_whats:'Clicou no WhatsApp',clique_menu:'Clicou no menu',pausa:'Saiu da aba',saida:'Fechou a página'};
+const NOME_EV={entrou:'Entrou na página',recarregou:'Recarregou',etapa:'Chegou em',scroll:'Rolou',tempo:'Ficou',video_fim:'Assistiu o vídeo até o fim',duvida:'Abriu a dúvida',abriu_specs:'Abriu as especificações',abriu_form:'Abriu o formulário',escolha:'Escolheu',clique_grupo:'Entrou no grupo do WhatsApp',refez_quiz:'Refez o quiz',abriu_3d:'Abriu a visualização em 3D',abriu_ar_celular:'Abriu o painel no espaço (AR)',enviou_form:'Enviou nome e telefone',clique_whats:'Clicou no WhatsApp',clique_menu:'Clicou no menu',pausa:'Saiu da aba',saida:'Fechou a página'};
 
 async function carregar(){
   if(!TRK.startsWith('http')){$('upd').textContent='Falta colar a URL do Apps Script no painel.';return}
