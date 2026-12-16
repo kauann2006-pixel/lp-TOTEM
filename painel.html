@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Painel de rastreio · Totem P1.86</title>
+<meta name="robots" content="noindex,nofollow"><title>Painel de rastreio · BSL</title>
 <style>
 :root{--bg:#000;--card:#111113;--line:#232326;--tx:#f5f5f7;--mu:#8e8e93;--red:#ff2d3d;--grn:#30d158}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif}
@@ -33,7 +33,8 @@ tr.ses{cursor:pointer}tr.ses:hover td{background:#18181a}.tl td{white-space:norm
 </style></head><body>
 <div id="login" hidden><h1>Painel de rastreio</h1><p class="mu">Digite a senha do painel.</p><input id="pw" type="password" placeholder="Senha"><button class="pri" id="entrar">Entrar</button><p id="err" class="mu"></p></div>
 <div id="app" hidden>
-<header><div class="bar"><h1>Totem <span>P1.86</span> · Rastreio</h1>
+<header><div class="bar"><h1>BSL · <span>Rastreio</span></h1>
+<select id="pg"><option value="totem-p186">LP Totem P1.86</option><option value="simulador">Simulador</option></select>
 <select id="dias"><option value="1">Hoje</option><option value="7" selected>7 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select>
 <select id="ad"><option value="">Todos os anúncios</option></select>
 <input id="busca" placeholder="Código do WhatsApp" size="18">
@@ -48,12 +49,18 @@ tr.ses{cursor:pointer}tr.ses:hover td{background:#18181a}.tl td{white-space:norm
 </main></div>
 <script>
 const TRK='https://script.google.com/macros/s/AKfycbyDAGfg_WeW3i5JY9XMjlaIfyDHrEaqHDJRrfHUFiYq59LtfjGwUXRrvdJABcC-_oJI9Q/exec';
-const ETAPAS=['01 Topo','02 Destaque','03 Para quem é','04 O que leva','05 Dobradiça','06 Resolução','07 GOB','08 Manutenção','09 Locais','10 Especificações','11 Oferta','12 Dúvidas','13 Final'];
+const PAGES={
+ 'totem-p186':{etapas:['01 Topo','02 Destaque','03 Para quem é','04 O que leva','05 Dobradiça','06 Resolução','07 GOB','08 Manutenção','09 Locais','10 Especificações','11 Oferta','12 Dúvidas','13 Final'],
+   chave:['11 Oferta','Chegaram na oferta'],conv:[['abriu_form','Abriu o formulário','#ff9f0a'],['enviou_form','Enviou nome e telefone','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158']]},
+ 'simulador':{etapas:['01 Início','02 Onde vai usar','03 Tipo de projeto','04 Tamanho','05 Distância','06 Necessidade','07 Formulário','08 Resultado'],
+   chave:['08 Resultado','Viram o resultado'],conv:[['enviou_form','Enviou WhatsApp e nome','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158'],['clique_grupo','Entrou no grupo','#64d2ff']]}};
+let PG=localStorage.getItem('bsl_pg')||'totem-p186';if(!PAGES[PG])PG='totem-p186';
+let ETAPAS=PAGES[PG].etapas;
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';const hora=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const dur=s=>s<60?s+'s':Math.floor(s/60)+'min '+String(s%60).padStart(2,'0')+'s';
 let chave=localStorage.getItem('bsl_painel')||'',dados=[],abertos=new Set();
-const NOME_EV={entrou:'Entrou na página',recarregou:'Recarregou',etapa:'Chegou em',scroll:'Rolou',tempo:'Ficou',video_fim:'Assistiu o vídeo até o fim',duvida:'Abriu a dúvida',abriu_specs:'Abriu as especificações',abriu_form:'Abriu o formulário',enviou_form:'Enviou nome e telefone',clique_whats:'Clicou no WhatsApp',clique_menu:'Clicou no menu',pausa:'Saiu da aba',saida:'Fechou a página'};
+const NOME_EV={entrou:'Entrou na página',recarregou:'Recarregou',etapa:'Chegou em',scroll:'Rolou',tempo:'Ficou',video_fim:'Assistiu o vídeo até o fim',duvida:'Abriu a dúvida',abriu_specs:'Abriu as especificações',abriu_form:'Abriu o formulário',escolha:'Escolheu',clique_grupo:'Entrou no grupo do WhatsApp',refez_quiz:'Refez o quiz',enviou_form:'Enviou nome e telefone',clique_whats:'Clicou no WhatsApp',clique_menu:'Clicou no menu',pausa:'Saiu da aba',saida:'Fechou a página'};
 
 async function carregar(){
   if(!TRK.startsWith('http')){$('upd').textContent='Falta colar a URL do Apps Script no painel.';return}
@@ -67,37 +74,37 @@ async function carregar(){
 function sessoes(rows){
   const m=new Map();
   for(const r of rows){const [t,vid,sid,,ev,et,val,orig,camp,conj,an,,pl,ap,ta]=r;
-    let s=m.get(sid);if(!s){s={sid,vid,ini:t,fim:t,orig,camp,conj,an:an||'',ap,pl,etapas:new Set(),scroll:0,tempo:0,whats:false,form:false,env:false,ev:[]};m.set(sid,s)}
+    let s=m.get(sid);if(!s){s={sid,vid,ini:t,fim:t,orig,camp,conj,an:an||'',ap,pl,etapas:new Set(),scroll:0,tempo:0,whats:false,form:false,env:false,cv:{},ev:[]};m.set(sid,s)}
     s.ini=Math.min(s.ini,t);s.fim=Math.max(s.fim,t);s.tempo=Math.max(s.tempo,Number(ta)||0);if(an&&!s.an)s.an=an;
-    if(ev==='etapa')s.etapas.add(et);if(ev==='scroll')s.scroll=Math.max(s.scroll,parseInt(val)||0);if(ev==='clique_whats')s.whats=true;if(ev==='abriu_form')s.form=true;if(ev==='enviou_form')s.env=true;
+    if(ev==='etapa')s.etapas.add(et);if(ev==='scroll')s.scroll=Math.max(s.scroll,parseInt(val)||0);if(ev==='clique_whats')s.whats=true;if(ev==='abriu_form')s.form=true;if(ev==='enviou_form')s.env=true;s.cv[ev]=true;
     s.ev.push([t,ev,et,val])}
   for(const s of m.values()){s.ev.sort((a,b)=>a[0]-b[0]);s.max=[...s.etapas].sort().pop()||'';s.label=s.an||(s.orig==='direto'?'Direto / sem anúncio':'Orgânico · '+s.orig)}
   return [...m.values()].sort((a,b)=>b.fim-a.fim);
 }
 function render(){
-  const todas=sessoes(dados);
+  const cfg=PAGES[PG];ETAPAS=cfg.etapas;const todas=sessoes(dados.filter(r=>r[3]===PG));
   const ads=[...new Set(todas.map(s=>s.label))].sort();const sel=$('ad').value;
   $('ad').innerHTML='<option value="">Todos os anúncios</option>'+ads.map(a=>`<option ${a===sel?'selected':''}>${esc(a)}</option>`).join('');
   let S=sel?todas.filter(s=>s.label===sel):todas;
   const b=$('busca').value.trim().toUpperCase();if(b)S=S.filter(s=>s.vid.includes(b));
-  const N=S.length,vis=new Set(S.map(s=>s.vid)).size,of=S.filter(s=>s.etapas.has('11 Oferta')).length,wa=S.filter(s=>s.whats).length;
+  const N=S.length,vis=new Set(S.map(s=>s.vid)).size,of=S.filter(s=>s.etapas.has(cfg.chave[0])).length,wa=S.filter(s=>s.whats).length;
   const tm=N?Math.round(S.reduce((a,s)=>a+s.tempo,0)/N):0,met=S.filter(s=>s.scroll>=50).length;
-  $('kpis').innerHTML=[[vis,'Visitantes',`${N} visitas`],[pct(met,N),'Leram metade da página',`${met} visitas`],[pct(of,N),'Chegaram na oferta',`${of} visitas`],[S.filter(s=>s.env).length,'Leads (nome e telefone)',pct(S.filter(s=>s.env).length,N)+' das visitas'],[wa,'Cliques no WhatsApp',pct(wa,N)+' das visitas'],[dur(tm),'Tempo médio na página','ativo, com a aba aberta']]
+  $('kpis').innerHTML=[[vis,'Visitantes',`${N} visitas`],[pct(met,N),'Leram metade da página',`${met} visitas`],[pct(of,N),cfg.chave[1],`${of} visitas`],[S.filter(s=>s.env).length,'Leads (nome e telefone)',pct(S.filter(s=>s.env).length,N)+' das visitas'],[wa,'Cliques no WhatsApp',pct(wa,N)+' das visitas'],[dur(tm),'Tempo médio na página','ativo, com a aba aberta']]
     .map(([v,l,e])=>`<div class="k"><small>${l}</small><b>${v}</b><small>${e}</small></div>`).join('');
   const agora=Date.now(),vivos=S.filter(s=>agora-s.fim<180000);
   $('live').innerHTML=vivos.length?vivos.map(s=>`<div class="lv"><b>${esc(s.max||'Entrando…')}</b> ${s.whats?'<span class="tag ok">clicou no WhatsApp</span>':''}<p>${esc(s.label)}</p><p>${esc(s.ap)} · ${dur(s.tempo)} na página · rolou ${s.scroll}% · cód. ${esc(s.vid)}</p></div>`).join(''):'<p class="empty">Ninguém na página nos últimos 3 minutos.</p>';
   $('funil').innerHTML=ETAPAS.map(e=>{const n=S.filter(s=>s.etapas.has(e)).length;return `<div class="fn"><span>${e}</span><span><i style="width:${N?n/N*100:0}%"></i></span><span><b>${pct(n,N)}</b> · ${n}</span></div>`}).join('')
-    +(()=>{const fo=S.filter(s=>s.form).length,en=S.filter(s=>s.env).length;return `<div class="fn"><span><b>Abriu o formulário</b></span><span><i style="width:${N?fo/N*100:0}%;background:#ff9f0a"></i></span><span><b>${pct(fo,N)}</b> · ${fo}</span></div><div class="fn"><span><b>Enviou nome e telefone</b></span><span><i style="width:${N?en/N*100:0}%;background:#ffd60a"></i></span><span><b>${pct(en,N)}</b> · ${en}</span></div>`})()
-    +`<div class="fn"><span><b>Clique no WhatsApp</b></span><span><i style="width:${N?wa/N*100:0}%;background:var(--grn)"></i></span><span><b>${pct(wa,N)}</b> · ${wa}</span></div>`;
+    +cfg.conv.map(([k,l,c])=>{const n=S.filter(s=>s.cv[k]).length;return `<div class="fn"><span><b>${l}</b></span><span><i style="width:${N?n/N*100:0}%;background:${c}"></i></span><span><b>${pct(n,N)}</b> · ${n}</span></div>`}).join('');
   const g=new Map();for(const s of todas){let x=g.get(s.label);if(!x){x={l:s.label,c:s.camp,cj:s.conj,v:[]};g.set(s.label,x)}x.v.push(s)}
-  $('ads').innerHTML='<tr><th>Anúncio</th><th>Campanha / conjunto</th><th class="n">Visitas</th><th class="n">Leram metade</th><th class="n">Chegaram na oferta</th><th class="n">WhatsApp</th><th class="n">Tempo médio</th></tr>'+
-    [...g.values()].sort((a,b)=>b.v.length-a.v.length).map(x=>{const v=x.v,n=v.length;return `<tr><td><b>${esc(x.l)}</b></td><td class="mu">${esc([x.c,x.cj].filter(Boolean).join(' / ')||'–')}</td><td class="n">${n}</td><td class="n">${pct(v.filter(s=>s.scroll>=50).length,n)}</td><td class="n">${pct(v.filter(s=>s.etapas.has('11 Oferta')).length,n)}</td><td class="n">${v.filter(s=>s.whats).length} <span class="mu">(${pct(v.filter(s=>s.whats).length,n)})</span></td><td class="n">${dur(Math.round(v.reduce((a,s)=>a+s.tempo,0)/n))}</td></tr>`}).join('');
+  $('ads').innerHTML='<tr><th>Anúncio</th><th>Campanha / conjunto</th><th class="n">Visitas</th><th class="n">Leram metade</th><th class="n">'+cfg.chave[1]+'</th><th class="n">WhatsApp</th><th class="n">Tempo médio</th></tr>'+
+    [...g.values()].sort((a,b)=>b.v.length-a.v.length).map(x=>{const v=x.v,n=v.length;return `<tr><td><b>${esc(x.l)}</b></td><td class="mu">${esc([x.c,x.cj].filter(Boolean).join(' / ')||'–')}</td><td class="n">${n}</td><td class="n">${pct(v.filter(s=>s.scroll>=50).length,n)}</td><td class="n">${pct(v.filter(s=>s.etapas.has(cfg.chave[0])).length,n)}</td><td class="n">${v.filter(s=>s.whats).length} <span class="mu">(${pct(v.filter(s=>s.whats).length,n)})</span></td><td class="n">${dur(Math.round(v.reduce((a,s)=>a+s.tempo,0)/n))}</td></tr>`}).join('');
   $('ses').innerHTML='<tr><th>Quando</th><th>Cód.</th><th>Anúncio</th><th>Aparelho</th><th>Etapas vistas</th><th>Chegou até</th><th class="n">Rolou</th><th class="n">Tempo</th><th></th></tr>'+
     (S.slice(0,150).map(s=>`<tr class="ses" data-s="${s.sid}"><td>${hora(s.ini)}</td><td><b>${esc(s.vid)}</b></td><td>${esc(s.label)}</td><td class="mu">${esc(s.ap)}</td><td><span class="dots">${ETAPAS.map(e=>`<i class="${s.etapas.has(e)?'on':''}" title="${e}"></i>`).join('')}</span></td><td>${esc(s.max||'–')}</td><td class="n">${s.scroll}%</td><td class="n">${dur(s.tempo)}</td><td>${s.whats?'<span class="tag ok">WhatsApp</span>':''}</td></tr>`+
       (abertos.has(s.sid)?`<tr class="tl"><td colspan="9"><ol>${s.ev.map(([t,ev,et,val])=>`<li>${new Date(t).toLocaleTimeString('pt-BR')} · <b>${NOME_EV[ev]||ev}</b> ${esc(et)} ${esc(val)}</li>`).join('')}</ol></td></tr>`:'')).join('')||'<tr><td colspan="9" class="empty">Nenhuma visita nesse período.</td></tr>');
 }
 $('ses').addEventListener('click',e=>{const tr=e.target.closest('tr.ses');if(!tr)return;const s=tr.dataset.s;abertos.has(s)?abertos.delete(s):abertos.add(s);render()});
-['ad','busca'].forEach(i=>$(i).addEventListener('input',render));$('dias').addEventListener('change',carregar);$('att').addEventListener('click',carregar);
+['ad','busca'].forEach(i=>$(i).addEventListener('input',render));$('dias').addEventListener('change',carregar);
+$('pg').value=PG;$('pg').addEventListener('change',()=>{PG=$('pg').value;localStorage.setItem('bsl_pg',PG);$('ad').value='';abertos.clear();render()});$('att').addEventListener('click',carregar);
 function mostrarLogin(m){$('app').hidden=true;$('login').hidden=false;$('err').textContent=m||''}
 $('entrar').onclick=()=>{chave=$('pw').value.trim();localStorage.setItem('bsl_painel',chave);$('login').hidden=true;$('app').hidden=false;carregar()};
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('entrar').click()});
