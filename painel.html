@@ -29,6 +29,9 @@ th{color:var(--mu);font-weight:600;font-size:13px}td.n,th.n{text-align:right}tr:
 tr.ses{cursor:pointer}tr.ses:hover td{background:#18181a}.tl td{white-space:normal;background:#0b0b0c;color:var(--mu);font-size:13px}
 .tl ol{margin:4px 0;padding-left:20px}.tl li b{color:var(--tx)}
 #login{max-width:380px;margin:18vh auto;text-align:center}#login input{width:100%;margin:16px 0 10px;text-align:center}
+.filt{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 12px}.filt label{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px}.filt select{max-width:260px}
+@media(max-width:560px){.filt label{width:100%;justify-content:space-between}.filt select{flex:1;max-width:220px}}
+.tag.pq{background:#1c1c1e;color:#c7c7cc;margin-left:4px}
 .empty{color:var(--mu);padding:16px 0}
 </style></head><body>
 <div id="login" hidden><h1>Painel de rastreio</h1><p class="mu">Digite a senha do painel.</p><input id="pw" type="password" placeholder="Senha"><button class="pri" id="entrar">Entrar</button><p id="err" class="mu"></p></div>
@@ -44,7 +47,9 @@ tr.ses{cursor:pointer}tr.ses:hover td{background:#18181a}.tl td{white-space:norm
 <h2><span class="dot"></span>Ao vivo agora</h2><div class="live" id="live"></div>
 <h2>Até onde as pessoas chegam</h2><div class="box" id="funil"></div>
 <h2>Por anúncio</h2><div class="box scroll"><table id="ads"></table></div>
-<h2>Visitas recentes <small class="mu" style="font-size:13px;font-weight:400">clique numa linha para ver a jornada</small></h2><div class="box scroll"><table id="ses"></table></div>
+<h2>Visitas recentes <small class="mu" style="font-size:13px;font-weight:400">clique numa linha para ver a jornada</small></h2>
+<div class="filt"><label>Ação <select id="fac"></select></label><label>Chegou até <select id="fet"></select></label><label>Aparelho <select id="fap"><option value="">Todos</option><option value="celular">Celular</option><option value="computador">Computador</option><option value="tablet">Tablet</option></select></label><button id="flimpa" hidden>Limpar filtro</button><span class="mu" id="fqt"></span></div>
+<div class="box scroll"><table id="ses"></table></div>
 <p class="mu" id="upd" style="margin-top:20px;font-size:13px"></p>
 </main></div>
 <script>
@@ -53,7 +58,7 @@ const PAGES={
  'totem-p186':{etapas:['01 Topo','02 Destaque','03 Para quem é','04 O que leva','05 Dobradiça','06 Resolução','07 GOB','08 Manutenção','09 Locais','10 Especificações','11 Oferta','12 Dúvidas','13 Final'],
    chave:['11 Oferta','Chegaram na oferta'],conv:[['abriu_form','Abriu o formulário','#ff9f0a'],['enviou_form','Enviou nome e telefone','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158']]},
  'simulador':{etapas:['01 Início','02 Onde vai usar','03 Tipo de projeto','04 Tamanho','05 Distância','06 Necessidade','07 Formulário','08 Resultado'],
-   chave:['08 Resultado','Viram o resultado'],conv:[['enviou_form','Enviou WhatsApp e nome','#ffd60a'],['abriu_3d','Abriu o 3D no espaço','#bf5af2'],['abriu_ar_celular','Viu no espaço (AR)','#bf5af2'],['clique_whats','Clique no WhatsApp','#30d158'],['clique_grupo','Entrou no grupo','#64d2ff']]}};
+   chave:['08 Resultado','Viram o resultado'],conv:[['enviou_form','Enviou WhatsApp e nome','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158'],['clique_grupo','Entrou no grupo','#64d2ff']]}};
 let PG=localStorage.getItem('bsl_pg')||'totem-p186';if(!PAGES[PG])PG='totem-p186';
 let ETAPAS=PAGES[PG].etapas;
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -81,6 +86,18 @@ function sessoes(rows){
   for(const s of m.values()){s.ev.sort((a,b)=>a[0]-b[0]);s.max=[...s.etapas].sort().pop()||'';s.label=s.an||(s.orig==='direto'?'Direto / sem anúncio':'Orgânico · '+s.orig)}
   return [...m.values()].sort((a,b)=>b.fim-a.fim);
 }
+// Filtro da tabela de visitas: ações feitas (ou não feitas) na visita
+const ACOES={
+ 'totem-p186':[['abriu_form','Abriu o formulário'],['enviou_form','Enviou nome e telefone'],['!enviou_form','Abriu o formulário e não enviou','abriu_form'],['clique_whats','Clicou no WhatsApp'],['!clique_whats','Enviou os dados e não clicou no WhatsApp','enviou_form'],['duvida','Abriu uma dúvida'],['video_fim','Assistiu o vídeo até o fim'],['abriu_specs','Abriu as especificações'],['!etapa','Entrou e saiu sem ver nada']],
+ 'simulador':[['escolha','Respondeu alguma pergunta'],['!escolha','Entrou e não respondeu nada'],['enviou_form','Enviou WhatsApp e nome'],['!enviou_form','Respondeu e não enviou o WhatsApp','escolha'],['clique_whats','Clicou no WhatsApp'],['!clique_whats','Viu o resultado e não clicou no WhatsApp','enviou_form'],['clique_grupo','Entrou no grupo'],['refez_quiz','Refez o quiz']]};
+function opcoes(id,l){const v=$(id).value;$(id).innerHTML=l.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join('');$(id).value=l.some(x=>x[0]===v)?v:''}
+function filtrar(S){
+  opcoes('fac',[['','Todas'],...ACOES[PG]]);opcoes('fet',[['','Qualquer etapa'],...ETAPAS.map(e=>[e,e])]);
+  const a=ACOES[PG].find(x=>x[0]===$('fac').value),et=$('fet').value,ap=$('fap').value;
+  const F=S.filter(s=>(!a||((a[0][0]==='!'?!s.cv[a[0].slice(1)]:s.cv[a[0]])&&(!a[2]||s.cv[a[2]])))&&(!et||s.max===et)&&(!ap||s.ap===ap));
+  const on=!!(a||et||ap);$('flimpa').hidden=!on;$('fqt').textContent=(on?`${F.length} de ${S.length} visitas (${pct(F.length,S.length)})`:`${S.length} visitas`)+(F.length>150?' · mostrando as 150 mais recentes':'');
+  return F;
+}
 function render(){
   const cfg=PAGES[PG];ETAPAS=cfg.etapas;const todas=sessoes(dados.filter(r=>r[3]===PG));
   const ads=[...new Set(todas.map(s=>s.label))].sort();const sel=$('ad').value;
@@ -99,12 +116,13 @@ function render(){
   $('ads').innerHTML='<tr><th>Anúncio</th><th>Campanha / conjunto</th><th class="n">Visitas</th><th class="n">Leram metade</th><th class="n">'+cfg.chave[1]+'</th><th class="n">WhatsApp</th><th class="n">Tempo médio</th></tr>'+
     [...g.values()].sort((a,b)=>b.v.length-a.v.length).map(x=>{const v=x.v,n=v.length;return `<tr><td><b>${esc(x.l)}</b></td><td class="mu">${esc([x.c,x.cj].filter(Boolean).join(' / ')||'–')}</td><td class="n">${n}</td><td class="n">${pct(v.filter(s=>s.scroll>=50).length,n)}</td><td class="n">${pct(v.filter(s=>s.etapas.has(cfg.chave[0])).length,n)}</td><td class="n">${v.filter(s=>s.whats).length} <span class="mu">(${pct(v.filter(s=>s.whats).length,n)})</span></td><td class="n">${dur(Math.round(v.reduce((a,s)=>a+s.tempo,0)/n))}</td></tr>`}).join('');
   $('ses').innerHTML='<tr><th>Quando</th><th>Cód.</th><th>Anúncio</th><th>Aparelho</th><th>Etapas vistas</th><th>Chegou até</th><th class="n">Rolou</th><th class="n">Tempo</th><th></th></tr>'+
-    (S.slice(0,150).map(s=>`<tr class="ses" data-s="${s.sid}"><td>${hora(s.ini)}</td><td><b>${esc(s.vid)}</b></td><td>${esc(s.label)}</td><td class="mu">${esc(s.ap)}</td><td><span class="dots">${ETAPAS.map(e=>`<i class="${s.etapas.has(e)?'on':''}" title="${e}"></i>`).join('')}</span></td><td>${esc(s.max||'–')}</td><td class="n">${s.scroll}%</td><td class="n">${dur(s.tempo)}</td><td>${s.whats?'<span class="tag ok">WhatsApp</span>':''}</td></tr>`+
-      (abertos.has(s.sid)?`<tr class="tl"><td colspan="9"><ol>${s.ev.map(([t,ev,et,val])=>`<li>${new Date(t).toLocaleTimeString('pt-BR')} · <b>${NOME_EV[ev]||ev}</b> ${esc(et)} ${esc(val)}</li>`).join('')}</ol></td></tr>`:'')).join('')||'<tr><td colspan="9" class="empty">Nenhuma visita nesse período.</td></tr>');
+    (filtrar(S).slice(0,150).map(s=>`<tr class="ses" data-s="${s.sid}"><td>${hora(s.ini)}</td><td><b>${esc(s.vid)}</b></td><td>${esc(s.label)}</td><td class="mu">${esc(s.ap)}</td><td><span class="dots">${ETAPAS.map(e=>`<i class="${s.etapas.has(e)?'on':''}" title="${e}"></i>`).join('')}</span></td><td>${esc(s.max||'–')}</td><td class="n">${s.scroll}%</td><td class="n">${dur(s.tempo)}</td><td>${s.whats?'<span class="tag ok">WhatsApp</span>':''}${s.cv.clique_grupo?'<span class="tag pq">Grupo</span>':''}${s.env&&!s.whats?'<span class="tag pq">Enviou dados</span>':''}</td></tr>`+
+      (abertos.has(s.sid)?`<tr class="tl"><td colspan="9"><ol>${s.ev.map(([t,ev,et,val])=>`<li>${new Date(t).toLocaleTimeString('pt-BR')} · <b>${NOME_EV[ev]||ev}</b> ${esc(et)} ${esc(val)}</li>`).join('')}</ol></td></tr>`:'')).join('')||'<tr><td colspan="9" class="empty">Nenhuma visita com esse filtro.</td></tr>');
 }
 $('ses').addEventListener('click',e=>{const tr=e.target.closest('tr.ses');if(!tr)return;const s=tr.dataset.s;abertos.has(s)?abertos.delete(s):abertos.add(s);render()});
+$('flimpa').addEventListener('click',()=>{['fac','fet','fap'].forEach(i=>$(i).value='');render()});['fac','fet','fap'].forEach(i=>$(i).addEventListener('change',render));
 ['ad','busca'].forEach(i=>$(i).addEventListener('input',render));$('dias').addEventListener('change',carregar);
-$('pg').value=PG;$('pg').addEventListener('change',()=>{PG=$('pg').value;localStorage.setItem('bsl_pg',PG);$('ad').value='';abertos.clear();render()});$('att').addEventListener('click',carregar);
+$('pg').value=PG;$('pg').addEventListener('change',()=>{PG=$('pg').value;localStorage.setItem('bsl_pg',PG);$('ad').value='';$('fac').value='';$('fet').value='';abertos.clear();render()});$('att').addEventListener('click',carregar);
 function mostrarLogin(m){$('app').hidden=true;$('login').hidden=false;$('err').textContent=m||''}
 $('entrar').onclick=()=>{chave=$('pw').value.trim();localStorage.setItem('bsl_painel',chave);$('login').hidden=true;$('app').hidden=false;carregar()};
 $('pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('entrar').click()});
