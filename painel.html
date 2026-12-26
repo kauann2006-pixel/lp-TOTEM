@@ -58,14 +58,14 @@ const PAGES={
  'totem-p186':{etapas:['01 Topo','02 Destaque','03 Para quem é','04 O que leva','05 Dobradiça','06 Resolução','07 GOB','08 Manutenção','09 Locais','10 Especificações','11 Oferta','12 Dúvidas','13 Final'],
    chave:['11 Oferta','Chegaram na oferta'],conv:[['abriu_form','Abriu o formulário','#ff9f0a'],['enviou_form','Enviou nome e telefone','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158']]},
  'simulador':{etapas:['01 Início','02 Onde vai usar','03 Tipo de projeto','04 Tamanho','05 Distância','06 Necessidade','07 Formulário','08 Resultado'],
-   chave:['08 Resultado','Viram o resultado'],conv:[['enviou_form','Enviou WhatsApp e nome','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158'],['clique_grupo','Entrou no grupo','#64d2ff']]}};
+   chave:['08 Resultado','Viram o resultado'],conv:[['form_apareceu','Viu o pedido do WhatsApp','#ff9f0a'],['form_digitou','Começou a digitar','#ff9f0a'],['form_whats_ok','Passou do WhatsApp','#ff9f0a'],['enviou_form','Enviou WhatsApp e nome','#ffd60a'],['clique_whats','Clique no WhatsApp','#30d158'],['clique_grupo','Entrou no grupo','#64d2ff']]}};
 let PG=localStorage.getItem('bsl_pg')||'totem-p186';if(!PAGES[PG])PG='totem-p186';
 let ETAPAS=PAGES[PG].etapas;
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';const hora=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const dur=s=>s<60?s+'s':Math.floor(s/60)+'min '+String(s%60).padStart(2,'0')+'s';
 let chave=localStorage.getItem('bsl_painel')||'',dados=[],abertos=new Set();
-const NOME_EV={entrou:'Entrou na página',recarregou:'Recarregou',etapa:'Chegou em',scroll:'Rolou',tempo:'Ficou',video_fim:'Assistiu o vídeo até o fim',duvida:'Abriu a dúvida',abriu_specs:'Abriu as especificações',abriu_form:'Abriu o formulário',escolha:'Escolheu',clique_grupo:'Entrou no grupo do WhatsApp',refez_quiz:'Refez o quiz',abriu_3d:'Abriu a visualização em 3D',abriu_ar_celular:'Abriu o painel no espaço (AR)',enviou_form:'Enviou nome e telefone',clique_whats:'Clicou no WhatsApp',clique_menu:'Clicou no menu',pausa:'Saiu da aba',saida:'Fechou a página'};
+const NOME_EV={entrou:'Entrou na página',recarregou:'Recarregou',etapa:'Chegou em',scroll:'Rolou',tempo:'Ficou',video_fim:'Assistiu o vídeo até o fim',duvida:'Abriu a dúvida',abriu_specs:'Abriu as especificações',abriu_form:'Abriu o formulário',escolha:'Escolheu',clique_grupo:'Entrou no grupo do WhatsApp',refez_quiz:'Refez o quiz',form_apareceu:'Viu o pedido do WhatsApp',form_digitou:'Começou a digitar o WhatsApp',form_erro:'Erro no formulário:',form_whats_ok:'Passou do WhatsApp',form_pulou:'Pulou o formulário (já tinha deixado contato)',abriu_3d:'Abriu a visualização em 3D',abriu_ar_celular:'Abriu o painel no espaço (AR)',enviou_form:'Enviou nome e telefone',clique_whats:'Clicou no WhatsApp',clique_menu:'Clicou no menu',pausa:'Saiu da aba',saida:'Fechou a página'};
 
 async function carregar(){
   if(!TRK.startsWith('http')){$('upd').textContent='Falta colar a URL do Apps Script no painel.';return}
@@ -83,13 +83,15 @@ function sessoes(rows){
     s.ini=Math.min(s.ini,t);s.fim=Math.max(s.fim,t);s.tempo=Math.max(s.tempo,Number(ta)||0);if(an&&!s.an)s.an=an;
     if(ev==='etapa')s.etapas.add(et);if(ev==='scroll')s.scroll=Math.max(s.scroll,parseInt(val)||0);if(ev==='clique_whats')s.whats=true;if(ev==='abriu_form')s.form=true;if(ev==='enviou_form')s.env=true;s.cv[ev]=true;
     s.ev.push([t,ev,et,val])}
-  for(const s of m.values()){s.ev.sort((a,b)=>a[0]-b[0]);s.max=[...s.etapas].sort().pop()||'';s.label=s.an||(s.orig==='direto'?'Direto / sem anúncio':'Orgânico · '+s.orig)}
+  for(const s of m.values()){const c=s.cv;if(s.ini>=FORM_DESDE&&!s.env&&s.etapas.has('07 Formulário')){if(!c.form_apareceu)c.saiu_carregando=true;else if(!c.form_digitou)c.parou_sem_digitar=true;else if(!c.form_whats_ok)c.parou_whats=true;else c.parou_nome=true}
+    s.ev.sort((a,b)=>a[0]-b[0]);s.max=[...s.etapas].sort().pop()||'';s.label=s.an||(s.orig==='direto'?'Direto / sem anúncio':'Orgânico · '+s.orig)}
   return [...m.values()].sort((a,b)=>b.fim-a.fim);
 }
 // Filtro da tabela de visitas: ações feitas (ou não feitas) na visita
 const ACOES={
  'totem-p186':[['abriu_form','Abriu o formulário'],['enviou_form','Enviou nome e telefone'],['!enviou_form','Abriu o formulário e não enviou','abriu_form'],['clique_whats','Clicou no WhatsApp'],['!clique_whats','Enviou os dados e não clicou no WhatsApp','enviou_form'],['duvida','Abriu uma dúvida'],['video_fim','Assistiu o vídeo até o fim'],['abriu_specs','Abriu as especificações'],['!etapa','Entrou e saiu sem ver nada']],
- 'simulador':[['escolha','Respondeu alguma pergunta'],['!escolha','Entrou e não respondeu nada'],['enviou_form','Enviou WhatsApp e nome'],['!enviou_form','Respondeu e não enviou o WhatsApp','escolha'],['clique_whats','Clicou no WhatsApp'],['!clique_whats','Viu o resultado e não clicou no WhatsApp','enviou_form'],['clique_grupo','Entrou no grupo'],['refez_quiz','Refez o quiz']]};
+ 'simulador':[['escolha','Respondeu alguma pergunta'],['!escolha','Entrou e não respondeu nada'],['enviou_form','Enviou WhatsApp e nome'],['!enviou_form','Respondeu e não enviou o WhatsApp','escolha'],['clique_whats','Clicou no WhatsApp'],['!clique_whats','Viu o resultado e não clicou no WhatsApp','enviou_form'],['clique_grupo','Entrou no grupo'],['saiu_carregando','Saiu no carregamento'],['parou_sem_digitar','Viu o pedido e não digitou'],['parou_whats','Começou o WhatsApp e parou'],['parou_nome','Deixou de pôr o nome'],['form_pulou','Pulou o formulário (já tinha contato)'],['refez_quiz','Refez o quiz']]};
+const FORM_DESDE=Date.parse('2026-12-26T13:14:00-03:00'); // antes disso o formulário não era medido passo a passo
 function opcoes(id,l){const v=$(id).value;$(id).innerHTML=l.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join('');$(id).value=l.some(x=>x[0]===v)?v:''}
 function filtrar(S){
   opcoes('fac',[['','Todas'],...ACOES[PG]]);opcoes('fet',[['','Qualquer etapa'],...ETAPAS.map(e=>[e,e])]);
